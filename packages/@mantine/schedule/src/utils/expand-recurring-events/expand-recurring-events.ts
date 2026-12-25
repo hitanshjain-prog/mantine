@@ -88,6 +88,10 @@ function getRRuleString(rule: string) {
   return rruleLine ? rruleLine.replace(/^RRULE:/, '') : normalized;
 }
 
+function hasUtcUntil(rule: string) {
+  return /(^|;)UNTIL=\d{8}T\d{6}Z(;|$)/i.test(rule);
+}
+
 function getOccurrenceStartsInRange(
   event: ScheduleEventData,
   rangeStart: dayjs.Dayjs,
@@ -101,8 +105,12 @@ function getOccurrenceStartsInRange(
   }
 
   try {
-    const options = RRule.parseString(getRRuleString(event.recurrence.rrule));
+    const rruleString = getRRuleString(event.recurrence.rrule);
+    const options = RRule.parseString(rruleString);
     options.dtstart = toWallClockDate(dtstart);
+    if (options.until && hasUtcUntil(rruleString)) {
+      options.until = toWallClockDate(dayjs(options.until));
+    }
     const rule = new RRule(options);
 
     const searchStart = new Date(toWallClockDate(rangeStart).getTime() - Math.max(0, durationMs));
